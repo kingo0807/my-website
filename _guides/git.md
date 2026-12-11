@@ -1,14 +1,14 @@
 ---
 layout: article
 title: "Git 笔记：从基础到进阶"
-date: 2026-09-29
+date: 2026-12-11
 description: "从基础到进阶的 Git 命令与工作流笔记。"
 guide_order: 1
 ---
 
 # Git 笔记：从基础到进阶
 
-> 更新日期：2026-09-29（正文与本地长期笔记同步）
+> 更新日期：2026-12-11（正文与本地长期笔记同步）
 
 这是一份“先走通主流程，再按问题查专题”的 Git 手册。前三部分按基础、中等、进阶递进；低频的 GitHub 服务、鉴权和发布问题集中放在附录，避免打断学习主线。
 
@@ -405,6 +405,30 @@ git push -u origin <branch-name>
 
 ### 6. 约定式提交
 
+规范来源：[约定式提交 1.0.0（简体中文版）](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。凡是本机做的提交（包括替上游仓库提 PR 的那些），提交信息**必须**符合这份规范；下面的清单是它的摘要，与规范原文冲突时以原文为准。
+
+规范里以 `必须（MUST）` 标记的硬要求：
+
+- 每个提交**必须**带类型前缀，结构为 `<类型>[可选范围][可选 !]: <描述>`：类型后接可选的 `(范围)`、可选的 `!`，再是英文半角冒号和空格，描述紧跟在 `: ` 之后。
+- 实现新功能**必须**用 `feat`（对应 SemVer 的 `MINOR`），修 bug **必须**用 `fix`（对应 `PATCH`）。
+- 范围**必须**是描述某部分代码的名词，并用圆括号包围，例如 `fix(parser):`；规范的格式串与全部示例都不带空格（是 `feat(api)` 而不是 `feat (api)`）。
+- 若写正文，正文**必须**与描述隔一个空行；脚注**必须**在正文之后的另一个空行之后。
+- 每条脚注**必须**是 `令牌: 值` 或 `令牌 #值`；令牌内部用连字符，例如 `Reviewed-by`、`Co-authored-by`，唯一例外是 `BREAKING CHANGE`。
+- 破坏性变更**必须**标出，两种写法任选：`<类型>(<范围>)!: <描述>`，或在脚注写 `BREAKING CHANGE: <说明>`（`BREAKING-CHANGE` 是它的合法同义词）。用 `!` 时脚注可省略 `BREAKING CHANGE:`，但描述里应该说明破坏点。
+- 解析提交信息的工具**必须不区分大小写**，只有 `BREAKING CHANGE` 必须大写；人手写时保持一致即可（规范 FAQ：大小写都行，最好统一）。
+- 类型不限于 `feat`/`fix`：`build`、`chore`、`ci`、`docs`、`style`、`refactor`、`perf`、`test` 等都可以用，但它们不会自动带出语义化版本语义，除非提交里含 `BREAKING CHANGE`。
+
+提交前的标题自检（PowerShell，`PASS` 才算合规；只读，不碰仓库）：
+
+```powershell
+git log -1 --format=%s | ForEach-Object {
+  if ($_ -match '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: \S') { "PASS  $_" } else { "FAIL  $_" }
+}
+```
+
+1. `git log -1 --format=%s`：只取最近一次提交的标题行，只读，不改工作区与历史。
+2. 正则要求：类型在词表内、`(范围)` 紧贴类型、`!` 在冒号之前、`: ` 后至少一个非空白字符。`feat:`、`feat:  `、`fix (ui): …`、`fixed the bug` 都会被判 `FAIL`（已逐条实测）。
+
 基本格式：
 
 ```text
@@ -472,6 +496,26 @@ git push -u origin <branch-name>
 1. `git push -u origin <branch-name>`：首次推送分支，并用 `-u` 建立后续 pull/push 使用的上游跟踪关系。
 
 基础流程不应使用 `--force`。改写已经推送的个人分支后，才按进阶章节核对远端 SHA 并使用 `--force-with-lease`。
+
+#### 本地已有提交，直接建成远端仓库并推送
+
+新项目在本地已经 `git init` 并完成首次 commit 时，不必先建空仓库再 `remote add`：
+
+```bash
+gh repo create <owner>/<repo> --private --source . --remote origin --push --description "<repo-description>"
+git -c http.sslBackend=openssl ls-remote --heads origin refs/heads/main
+git rev-parse HEAD
+```
+
+逐行说明：
+
+1. `gh repo create <owner>/<repo> --private --source . --remote origin --push --description "<repo-description>"`：以当前目录作为仓库来源，在 GitHub 上创建私有仓库，把远端命名为 `origin`，并立即推送当前分支、建立上游跟踪；`--description` 只写仓库简介。
+2. `git -c http.sslBackend=openssl ls-remote --heads origin refs/heads/main`：只读读取远端 `main` 的 SHA；`-c http.sslBackend=openssl` 用于绕过附录 A.9 的 Schannel 凭据错误，不影响本地与远端状态。
+3. `git rev-parse HEAD`：读取本地当前提交 SHA，用于与上一步的远端 SHA 比对。
+
+- 用途与适用条件：适用于「本地已有提交、远端还没有仓库」的新项目首次上线。仓库已存在时不要用 `gh repo create`，改用 `git remote add` + `git push -u`；沿用 A.4 的 `gh repo create` + `git init` + `remote add` 顺序只在「先有远端、后有本地目录」时使用。
+- 检查方法：远端 SHA 与本地 `HEAD` 必须完全相同才算推送生效（判定依据见 A.7）；不一致时先 `git status --short --branch` 与 `git ls-remote` 复核，不要直接重推或改用 `--force`。
+- 风险与恢复：这一步会真实创建仓库并把提交发布到 GitHub，`--private` 只限制可见性，不代替脱敏；推送前确认 `.gitignore` 已排除 `vendor/`、`storage/`、`config/*.env` 一类文件。误传凭据时先吊销凭据，再按敏感信息清理流程重写历史。
 
 创建 PR，使用 GitHub CLI：
 
@@ -547,6 +591,66 @@ gh api repos/<upstream-owner>/<repo>/compare/<base-branch>...<your-owner>:<new-t
 1. `gh api repos/.../compare/... --jq '{...}'`：服务端返回的 `ahead_by` 是新增提交数，`files` 是 PR 将显示的文件清单；两项都与预期一致才算可以提 PR。
 - 风险与恢复：旧分支保持原状，不要删除也不要强推；确认新 PR 合入后再清理本地和 fork 上的旧分支。
 
+#### 只克隆了 fork、没配 upstream remote 时，用 FETCH_HEAD 取最新上游基线
+
+fork 工作流常只 `clone` 自己的 fork，`git remote -v` 里只有 `origin`，上一节的 `git switch --no-track -c <new-topic-branch> upstream/<base-branch>` 就没有可用的 `upstream/<base-branch>`。不必为此新增 remote，直接给 URL 做一次 fetch，把上游分支读进 `FETCH_HEAD` 即可：
+
+```bash
+git -c http.sslBackend=openssl fetch --prune https://github.com/<upstream-owner>/<repo>.git main
+git rev-parse FETCH_HEAD
+git diff --stat HEAD FETCH_HEAD -- <path-1> <path-2>
+git switch --no-track -c <new-topic-branch> FETCH_HEAD
+```
+
+逐行说明：
+
+1. `git -c http.sslBackend=openssl fetch --prune https://github.com/<upstream-owner>/<repo>.git main`：直接对 URL 取上游 `main`，结果只写进 `FETCH_HEAD`；**不会**创建 `upstream/*` 远端跟踪引用，也不改 `.git/config`、当前分支和工作区。`-c http.sslBackend=openssl` 只影响本次命令，用来绕过附录 A.9 里已确认的 `schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS`。没有为这个 URL 配 remote 时 `--prune` 没有可清理的引用（写了也无副作用），可以省略。
+2. `git rev-parse FETCH_HEAD`：把这次取到的上游提交落成确定 SHA。`FETCH_HEAD` 记录的是「最近一次 fetch 的结果」，下一次 fetch、pull 或 rebase 会覆盖它，所以要起分支就趁现在，或改用这个 SHA 起分支。
+3. `git diff --stat HEAD FETCH_HEAD -- <path-1> <path-2>`：比较目标文件在当前分支与上游基线之间是否一致。输出为空，才允许下一步在**不干净**的工作区里切分支而不丢改动。
+4. `git switch --no-track -c <new-topic-branch> FETCH_HEAD`：以该上游提交为基线新建并切换分支。`--no-track` 是有意的：基线不是 `origin/<base-branch>`，不要顺手让 Git 把跟踪关系挂到自己的 fork 上。
+
+- 用途与适用条件：适用于「仓库只配了 `origin`（自己的 fork）、要基于**最新上游**开分支提 PR、又不想改仓库配置」的场景。动手前先按本章「推送前确认自己对该仓库有没有写权限」核对权限；推送与预演 PR 内容沿用本章前面几节的命令，这里不重复。
+- 检查方法：切换后 `git status --short --branch` 应显示新分支以及原本那份未提交改动（说明改动被原样带过去）；`git diff --stat HEAD FETCH_HEAD -- <path-1> <path-2>` 必须为空，否则 Git 会拒绝切换——这是保护，不是故障。刚切完 `git rev-list --left-right --count FETCH_HEAD...HEAD` 应输出 `0	0`，提交后变成 `0	1`；若一开始就不是 `0	0`，说明分支起错了基线。
+- 风险与恢复：整个过程只新增对象和本地分支，不碰远端；`FETCH_HEAD` 可能被后续 fetch 覆盖，分支建好后就不再依赖它。分支起错基线时不要在当前分支上 `reset --hard`，用 `git branch -m` 改名留档，再按上面四条从正确的 SHA 重来。
+
+#### 工作区有无关改动、基线又已前进时，用底层命令直接造提交
+
+上一节的 `git switch --no-track -c <new-topic-branch> upstream/<base-branch>` 只在**要带走的路径在新旧 commit 之间内容相同**时成立。实际常有更麻烦的情况：工作区里还躺着构建自动生成的 `.po`/`.pot` 等**本次不打算提交、但在新基线上内容已经变了**的被跟踪文件。此时 Git 会拒绝切换并保持原状——这是保护，不是故障。不要为了绕开它去 `stash` 一堆无关改动，也不要用 `git add -A` 把它们卷进提交。
+
+更省事的做法是**根本不切换分支**：用底层命令在 `upstream/<base-branch>` 上重建一个只含目标改动的提交。工作区、暂存区、当前分支全都不动。
+
+```bash
+base=$(git rev-parse upstream/<base-branch>)
+idx="$(mktemp)"; rm -f "$idx"
+export GIT_INDEX_FILE="$idx"
+git read-tree "$base"
+blob=$(git cat-file blob "$base:<path>" | <你的替换方式> | git hash-object -w --stdin)
+git update-index --cacheinfo "100644,$blob,<path>"
+tree=$(git write-tree)
+commit=$(git commit-tree "$tree" -p "$base" -m "<type>(<scope>): <description>")
+git update-ref refs/heads/<new-topic-branch> "$commit"
+rm -f "$idx"; unset GIT_INDEX_FILE
+git push -u origin <new-topic-branch>
+```
+
+逐行说明：
+
+1. `base=$(git rev-parse upstream/<base-branch>)`：把基线提交记进变量，后续命令都引用同一个快照，避免中途基线变动。
+2. `idx="$(mktemp)"; rm -f "$idx"`：先取一个临时路径再删掉它。`GIT_INDEX_FILE` 要指向一个**不存在**的路径，Git 会自行创建；留着一个零字节文件可能被判为索引损坏。
+3. `export GIT_INDEX_FILE="$idx"`：**本条流程的关键行。** 之后所有索引操作都写这个临时文件，真正的 `.git/index`（你的暂存区）完全不参与，因此工作区里已有的未提交改动不会被碰。
+4. `git read-tree "$base"`：把临时索引初始化成 `<base>` 的树快照，作为这次提交的起点。
+5. `blob=$(git cat-file blob "$base:<path>" | <你的替换方式> | git hash-object -w --stdin)`：取出基线里该文件的内容，就地替换后写成新 Blob，并把新 Blob SHA 存进变量。`git cat-file blob` 给出的是**仓库内的 LF 形式**，所以这条路径不会像直接编辑工作区文件那样被 CRLF 转换影响；`<你的替换方式>` 必须逐字节保持内容（用自己信得过的工具，不要用会顺手改行尾或编码的方式）。替换前先确认待替换字符串在原文里只出现一次。
+6. `git update-index --cacheinfo "100644,$blob,<path>"`：把新 Blob 挂到临时索引的对应路径上。写成一个逗号分隔的参数；用空格分隔的三参数写法对不在索引里的路径会报错。
+7. `tree=$(git write-tree)`：把临时索引写成树对象并记下 SHA。
+8. `commit=$(git commit-tree "$tree" -p "$base" -m "<type>(<scope>): <description>")`：以该树为内容、以 `<base>` 为父提交创建提交对象。它只写对象库，不移动任何分支指针。
+9. `git update-ref refs/heads/<new-topic-branch> "$commit"`：新建本地分支指向这个提交。**注意它不会被检出**，当前分支仍是原来那个。
+10. `rm -f "$idx"; unset GIT_INDEX_FILE`：删除临时索引并解除环境变量，否则同一终端里后续的 Git 命令会继续写这个临时索引。
+11. `git push -u origin <new-topic-branch>`：把新分支推到自己的 fork 并建立跟踪关系。普通 push 不允许破坏性的非快进覆盖。
+
+- 用途与适用条件：适用于「工作区有若干无关的未提交改动 + 只想把其中几行改动按**已经前进的新基线**提成一个干净提交」。它和「从最新上游重开分支」那一节的目的相同，区别是本条不要求工作区干净、也不要求目标文件在新旧基线之间一致。需要真正构建或测试产物时仍应改用 `git worktree`（见进阶章节的工作区隔离），本条只造提交、不建完整工作树。
+- 检查方法：提交后先比内容，`git diff <base>..<new-topic-branch>` 应当只显示你打算改的那几行；再比拓扑，`git rev-list --left-right --count <base>...<new-topic-branch>` 应输出 `0	1`（不落后、领先 1 个提交）。如果这次改的是图片/视频引用，逐条用 `git cat-file -e <new-topic-branch>:<按文档相对路径解析后的路径>` 确认目标在该提交的树里真的存在——这类改动最容易在「路径指向的文件在新基线上被压缩或改名」时留下 404。再执行 `git status --short --branch`，它应当**仍然显示原来的分支和原来那份未提交清单**；这是 `update-ref` 只建引用不切换分支的正常结果，不是没生效。推送后用 `git ls-remote origin refs/heads/<new-topic-branch>` 与 `git rev-parse <new-topic-branch>` 比对 SHA，或用 `gh api repos/<upstream-owner>/<repo>/compare/<base-branch>...<fork-owner>:<new-topic-branch> --jq '{status: .status, ahead_by: .ahead_by, behind_by: .behind_by, files: [.files[].filename]}'` 确认 PR 会显示的提交数和文件清单。
+- 风险与恢复：第 3 行漏设或写错 `GIT_INDEX_FILE`，第 4/6 行就会直接改写你的真实暂存区；执行前先用 `git status --short --branch` 记下当前状态，错了用 `git restore --staged -- <path>...` 而不是 `reset --hard`。推送之前整个流程只新增对象和本地引用，不满意就 `git update-ref -d refs/heads/<new-topic-branch>` 删掉重建，不要动工作区。**不要在造完提交后 checkout 这个分支**：它的树与工作区并不一致，Git 会拒绝或把工作区改成另一份内容。临时索引文件用完即删，不要留在仓库里。
+
 #### 推送前确认自己对该仓库有没有写权限
 
 「推到官方仓库」和「有权限推官方仓库」是两件事。fork 工作流中个人账号通常对上游只有只读权限，先查一次可以避免把权限拒绝误判成凭据故障：
@@ -609,6 +713,36 @@ git stash show -u --name-status 'stash@{0}'
 ```
 
 确认内容后，优先用 `git stash apply 'stash@{0}'` 恢复，因为 `apply` 会保留 stash 作为备份；确认恢复和提交无误后，再用 `git stash drop 'stash@{0}'` 清理备份。LF/CRLF 警告本身不是导致 stash 失败的原因。
+
+#### stash 报告成功但工作区没被清干净（静默变体）
+
+还有一类更隐蔽的情况：`git stash push -u` 只打印 `Saved working directory and index state ...`，**一个字都不报错**，但工作区里仍有文件是 ` M` 状态。实测触发条件是 `core.autocrlf=true`，且这些文件在 stash 期间被换行转换重写——`.po` / `.pot` 这类构建生成物最容易中招（由 teedoc/babel 之类的工具反复重写的仓库尤甚）。此时 stash 的清理步骤没有真正还原这些文件，后续的 `git switch` / `git merge` 会被 `Please commit your changes or stash them before you merge.` 挡住，观感上像「明明刚 stash 过却还是脏」。
+
+判别只要两条命令：
+
+```bash
+git status --short --branch
+git diff 'stash@{0}' --stat -- <path>
+```
+
+1. `git status --short --branch`：列出残留的 ` M` 清单，确认到底是哪些路径没被清理。
+2. `git diff 'stash@{0}' --stat -- <path>`：把 stash 条目直接与工作区比内容。**输出为空**说明 stash 里已存了一份与工作区逐字节相同的副本，工作区只是没被还原，可以安全丢弃工作区这份。
+
+确认后按下面三步收尾：
+
+```bash
+git restore --worktree --source=HEAD -- <path>
+git status --short --branch
+git merge --ff-only <target>
+```
+
+1. `git restore --worktree --source=HEAD -- <path>`：只把工作区这几个路径还原成 `HEAD` 版本；不动索引，也不动 stash。
+2. `git status --short --branch`：输出为空再往下走，避免带着脏工作区进入合并。
+3. `git merge --ff-only <target>`：这时才会真正开始快进。
+
+- 用途与适用条件：适用于「stash 已保存成功、工作区却没被清理，导致切换或合并被拒」。**前提是第 2 条比对输出为空**——只有在 stash 里确有一份相同副本时，丢弃工作区副本才是无损的。
+- 检查方法：合并后 `git status --short --branch` 应干净，`git rev-list --left-right --count HEAD...<target>` 应输出 `0	0`。
+- 风险与恢复：内容仍在 `stash@{0}` 里，误操作后可用 `git stash apply 'stash@{0}'` 或 `git restore --source='stash@{0}' -- <path>` 取回。不要在没做 `git diff 'stash@{0}'` 比对前就 `git checkout -- .`，那会连带丢掉 stash 里没有的其它改动。
 
 如果工作区已有不应覆盖的改动，`git stash apply` 可能产生冲突；此时可以按路径从 stash 恢复。stash 中原本已跟踪的文件使用 `git restore --source='stash@{0}' -- <path>...`，由 `-u` 保存的未跟踪文件位于 stash 的第三个父提交，可使用 `git restore --source='stash@{0}^3' -- <path>...` 恢复。恢复前先用 `git stash show -u --name-status 'stash@{0}'` 核对路径，恢复后用 `git status --short` 验收；不要因此删除或重置无关的工作区改动。
 
@@ -760,6 +894,26 @@ git show <commit> -- <file>
 - 检查方法：先用 `git status --short --branch` 和 `git rev-parse HEAD` 记录当前分支与提交，再确认 `<file>` 是目标分支中的正确路径。需要追溯远端最新代码时先 `git fetch --prune <remote>`，再对明确的远端引用运行日志或 blame；浅克隆只能看到本地已有历史。
 - 风险与恢复：这些查询本身只读，不改工作区、暂存区、提交历史或远端。`blame` 可能把格式化、移动代码或合并提交标记为最后修改，不能单凭它判断责任或因果；历史不完整时也不能据此断言“没有更早改动”。若需要补齐浅克隆历史，`git fetch --unshallow` 会增加本地对象，执行前确认磁盘空间和网络条件。
 - 恢复方案：只读查询无需恢复；若只是补齐了浅克隆历史，可继续保留这些本地对象，或在确认不是需要的分析副本后按既有安全流程清理，不要为“恢复历史”执行 `reset --hard`。
+
+#### 用 `-S` 加 `tag --contains` 反查一行代码最早出现在哪个版本
+
+`blame` 只给「最后修改它的提交」。要回答「这行字从哪个版本开始有」（写契约、写兼容说明、判断一段逻辑有没有进过发布时要用），先按内容找到引入提交，再问哪些 tag 包含它：
+
+```bash
+git log --format='%h %ad %s' --date=short -S '<代码里的片段>' -- <file>
+git tag --contains <commit>
+git tag --contains <commit> --sort=creatordate | Select-Object -First 3
+```
+
+逐行说明：
+
+1. `git log -S '<代码里的片段>' -- <file>`：pickaxe，按「该字符串在 diff 里出现/消失」找提交；给片段比给整行稳，缩进或换行改了整行就匹配不到。
+2. `git tag --contains <commit>`：列出**本地已有**的、包含该提交的全部 tag。
+3. `--sort=creatordate` 才是时间顺序；tag 命名不统一时（`V0.2.3` / `dev20250203` / `dist-V1.6.7-dev`）用版本号排序会把 dev tag 排到错误位置。
+
+- 用途与适用条件：确认某行日志、某个开关、某段逻辑的「起效版本」，或判断它是否已经进过任何发布。适用于线性历史；合并进来的上游提交同样可用。
+- 检查方法：先 `git fetch --tags --prune` 补齐 tag，否则 `--contains` 只看得到本地已有的 tag，结论会偏新；选定 tag 后再用 `git log --oneline <tag>..HEAD` 确认它确实在历史里、不是只存在于某个分支。
+- 风险与恢复：全部只读，不改工作区、历史或远端。局限是 `-S` 只看「出现次数变化」，纯移动、改名、只改缩进的提交会被漏掉，需要时改用 `-G <正则>`（匹配 diff 内容）或配合 `git log --follow`。
 
 ### 3. 查看 PR 相对上游的改动
 
@@ -1419,6 +1573,9 @@ git -C <absolute-temporary-path> merge --no-ff upstream/main \
 - 合并冲突时不能机械选择 “current” 或 “incoming”；应比较共同祖先、PR 版本和上游版本，整理出同时满足两边意图的最终代码。
 - merge 会新增一个提交，但不改写已有 PR commit，因此通常可以普通推送；如果项目要求线性历史，再改用 rebase，并在验证后使用 `--force-with-lease`。
 
+- 合并前先预判冲突面（只读）：`git diff --name-only <base>..<my-branch>` 和 `git diff --name-only <base>..<feature-branch>` 各取一次改动清单再取交集，交集之外的文件不会参与三方合并；`git log --stat --oneline <base>..<feature-branch>` 可顺带看清对方每条提交动了哪些文件。两个分支都从同一 `<base>` 分出、交集只有一个文件时，`git merge --no-ff` 实测走自动合并、不产生冲突。这些命令只读，不改工作区、索引、提交历史或远端。
+- 判断某功能分支是否已经进了构建/发布分支（只读）：`git log --oneline <build-branch>..origin/<feature-branch>`，输出非空说明这批提交还没进 `<build-branch>`；`git merge-base <build-branch> origin/<feature-branch>` 若正好等于两支共同的基线，说明只是同源各自加提交。不要用分支名、tag 或「某时打过包」来推断构建产物已含该功能，结论要落到 `git branch -a --contains <commit>` 或对产物做字节核对上。
+
 当冲突文件的一侧已经整体重构时，可以先把该侧版本恢复到工作区，作为手工语义合并的起点；这不是“自动解决冲突”：
 
 ```bash
@@ -1605,6 +1762,65 @@ git rev-parse upstream/<branch>
 3. `git rev-parse upstream/<branch>`：把给定引用解析为确定的对象 ID，用于精确比较 commit。
 
 两个 SHA 应完全相同。若写操作返回超时，应先用 `gh api repos/<fork-owner>/<repo>/git/ref/heads/<branch>` 只读核对远端 SHA，再决定是否重试，避免重复操作。
+
+#### fork 已经是最新时，只剩本地分支要追
+
+「更新 fork」和「更新本地」是两件事，动手前先把两条距离分开量，否则容易做一次多余的 push（往 fork 的 main 推一个它已经持有的 SHA 是空操作，白跑一次网络写入）：
+
+```bash
+git fetch --prune upstream
+git fetch --prune origin
+git rev-list --left-right --count origin/main...upstream/main
+git rev-list --left-right --count main...origin/main
+```
+
+逐行说明：
+
+1. `git fetch --prune upstream`：更新上游远端跟踪引用。落后数只有 fetch 之后才可信——本地引用可能停在几天前，直接看数字会得出错误结论。
+2. `git fetch --prune origin`：更新 fork 的远端跟踪引用。
+3. `git rev-list --left-right --count origin/main...upstream/main`：输出 `0	0` 表示 fork 的 main 与上游完全相同，**这一步就已经不需要再 push fork**；输出 `0	<n>` 表示 fork 只落后，走本节上面的 `merge-upstream` 接口或网页按钮。
+4. `git rev-list --left-right --count main...origin/main`：输出 `0	<n>` 表示本地 main 只落后，可以纯快进；左侧不为 `0` 说明本地有独有提交，先审查再决定，不要直接覆盖。
+
+本地快进只要三条：
+
+```bash
+git switch main
+git merge --ff-only origin/main
+git rev-list --left-right --count main...upstream/main
+```
+
+1. `git switch main`：切到要更新的本地分支；先看 `git status --short --branch`，工作区不干净时先按上一节处理。
+2. `git merge --ff-only origin/main`：只允许快进，本地有独有提交时安全失败，不产生 merge commit。比 `git pull` 可控——`pull` 按 `pull.rebase` / `branch.<name>.rebase` 等配置决定 merge 还是 rebase。
+3. `git rev-list --left-right --count main...upstream/main`：应输出 `0	0`，即本地、fork、上游三者一致。
+
+- 用途与适用条件：适用于「fork 早已同步过、真正落后的是本地克隆」。左侧计数不为 `0` 的任何一步都不要继续往下走。
+- 检查方法：`git status --short --branch` 干净，且上面第 3 条输出 `0	0`。
+- 大仓库快进会 checkout 上千个文件，控制台刷出 `Updating files: N% (1669/2010)` 属正常；PowerShell 可能把这段 stderr 进度显示成红字报错（见附录 A.11），判据是状态与计数，不是有没有红字。
+
+#### 未跟踪文件撞上「上游刚纳入版本管理的同名文件」
+
+本地有一个**未跟踪**文件（例如仓库根目录的协作文档 `AGENTS.md`），而你快进要经过的那个上游提交刚好开始跟踪同名文件时，checkout 会安全失败，提示形如：
+
+```text
+error: The following untracked working tree files would be overwritten by merge:
+        AGENTS.md
+Please move or remove them before you merge.
+Aborting
+```
+
+先确认两边是不是同一份内容，再决定存还是删：
+
+```bash
+git hash-object <file>
+git rev-parse upstream/main:<file>
+```
+
+1. `git hash-object <file>`：按工作区文件的实际内容计算 Blob ID（比较的是经 `core.autocrlf` 归一化后的结果）。
+2. `git rev-parse upstream/main:<file>`：取出上游该路径在树里的 Blob ID。
+
+- 两条输出**相同**：本地那份与上游逐字节一致，用 `git stash push -u` 把它连同其它改动一起收进 stash 即可；快进后该文件会以上游的受跟踪版本回到工作区，无任何内容损失。
+- 两条输出**不同**：本地那份有独有内容，先提交到别的分支或备份到仓库外，再快进。
+- 不要用 `git checkout -f` 或直接删文件的方式硬压过去：未跟踪文件从未进过对象库，删掉**无法恢复**。
 
 ### 10. 大型仓库的浅克隆、部分克隆与稀疏检出
 
@@ -1951,6 +2167,132 @@ git push --force-with-lease=refs/heads/<branch>:<expected-old-sha> origin <branc
 - 风险与恢复：强推会丢弃远端旧历史，协作分支必须先协商。若强推后发现问题，`git reset --soft backup/<name>-before-squash` 恢复旧提交（工作区不动），再用带预期 SHA 的 `--force-with-lease` 推回；确认新历史无误后再删备份分支。
 - PowerShell 提示：树哈希用 `--format=%T` 读取。`HEAD^{tree}` 这类带花括号的写法在某些 shell/工具封装下会被外层解释器改写，报 `fatal: ambiguous argument '<乱码>'`，`%T` 没有这个风险。
 
+### 17. 克隆带子模块的仓库（含 SSH 地址改写与 Windows 保留名）
+
+子模块（submodule）是「主仓库只记录指针、代码在另一个仓库」的结构。`git clone` 默认**不**拉子模块，克隆完 `kernel/`、`msp/` 这类目录会是空的。动手前先看清主仓库要求什么：
+
+```bash
+cat .gitmodules
+git submodule status
+```
+
+逐行说明：
+
+1. `cat .gitmodules`：读取子模块声明（名字、路径、URL）。重点看 `url` 是 `https://github.com/...` 还是 `git@github.com:...`（SSH 形式）。后者在没有配置 SSH key 的机器上会拉取失败。
+2. `git submodule status`：输出每个子模块的「前缀 + 主仓库记录的 commit + 名字」。子模块尚未克隆时也能输出，前缀为 `-`。只读。
+
+一次拉齐（首次克隆推荐）：
+
+```bash
+git clone --recurse-submodules -j 8 <URL> <local-directory>
+```
+
+- 用途：主仓库与全部子模块一起克隆，并把子模块检出到主仓库记录的那个 commit。
+- `-j 8` 让多个子模块并行克隆，只影响下载并发，不改变检出结果。
+- 只创建本地目录和对象，不改动远端。
+
+只拉某个子模块，或先拉主体再补（选择性 pathspec 需 Git 2.43+）：
+
+```bash
+git clone --recurse-submodules=<submodule-name> <URL> <local-directory>
+git clone <URL> <local-directory> && git -C <local-directory> submodule update --init --recursive
+```
+
+已有仓库漏拉子模块时补拉：
+
+```bash
+git submodule update --init --recursive
+```
+
+逐行说明：
+
+1. `--init` 把 `.gitmodules` 里的 `submodule.<name>.url` 复制进 `.git/config`，然后克隆并检出。**该键已存在时不会覆盖**，所以事先手工设置 URL 能生效。
+2. `--recursive` 处理「子模块内部还有子模块」的情况；`<submodule-name>` 取自 `.gitmodules` 的 `[submodule "<name>"]` 段名，不一定是目录名。
+
+`git submodule update --init --recursive` 失败时先按报错文本分诊，三种签名的成因与处理完全不同：
+
+| 报错签名 | 成因 | 处理 |
+|---|---|---|
+| `git@github.com: Permission denied (publickey).` 紧跟 `fatal: Could not read from remote repository.`（中文语言环境显示为 `fatal: 无法读取远程仓库。`） | 子模块 URL 是 SSH 形式，本机没有该账号可用的私钥，或 ssh-agent 未加载 | 公开仓库直接改 HTTPS（见下两种解法），完全不需要密钥 |
+| `fatal: could not read Username for 'https://github.com'`、`remote: Repository not found.` | URL 是 HTTPS，但仓库私有或不存在，凭据助手也拿不到凭据 | 私有子模块按附录 A.9 处理；公开仓库出现这条说明地址写错或仓库已改名 |
+| `error: unable to create file <path>: ...`，或检出后 `git status` 出现大量「已删除」 | 与 GitHub 权限无关，是本地文件系统约束（Windows 保留设备名、路径过长、大小写冲突） | 换 WSL/Linux 克隆，见本节末段 |
+
+不要因为报错里有 `Permission denied` 就直接去配 SSH 密钥，先用只读命令确认是「地址形式不通」还是「确实没有权限」：
+
+```bash
+git ls-remote <submodule-URL>   # 按 .gitmodules 里的原样地址探测，只读，不写本地
+git remote -v                   # 确认主仓库自己用的是 https 还是 ssh
+```
+
+主仓库走 HTTPS、子模块却写 SSH 是最常见的组合：主仓库克隆得下来，子模块一拉就被拒。`git ls-remote` 对公开仓库在 HTTPS 下不需要任何凭据；同一条命令换成 `git@github.com:` 形式仍报 `Permission denied (publickey)`，即可判定问题在协议形式，与仓库存取权无关。
+
+`.gitmodules` 里是 SSH 地址、而本机没有 SSH key 时，两种解法：
+
+```bash
+# 解法一：传输层重写，把 SSH 形式改成 HTTPS（作用范围：本机所有 GitHub 操作）
+git config --global url."https://github.com/".insteadOf "git@github.com:"
+
+# 解法二：只改这个仓库里各子模块的 URL（写入 .git/config，不随仓库分发）
+git config submodule.<name>.url https://github.com/<owner>/<repo>.git
+```
+
+两者不在同一层：`submodule.<name>.url` 决定「用哪个地址」，`url.<base>.insteadOf` 在真正连接时改写地址。解法一一次配置全局生效；解法二粒度细、不污染其他仓库，但每次重新克隆都要重做。
+
+确实要用 SSH（例如要往自己 fork 的子模块推改动）时，密钥的生成、上传、验证和常见失败见附录 A.13。配好密钥后要把上面描述的 `url."https://github.com/".insteadOf` 撤销掉，否则地址照样被改写成 HTTPS，SSH 密钥一直用不上。
+
+`.gitmodules` 里的 URL 改过之后，让已克隆的仓库跟着换：
+
+```bash
+git submodule sync --recursive
+```
+
+只改 `.gitmodules` 再重跑 `update --init` 不生效：`--init` 不覆盖 `.git/config` 里已存在的 `submodule.<name>.url`（见上），必须先用 `sync` 把新 URL 重新写一遍。`sync` 只改 `.git/config`，不动工作区、不碰历史。
+
+`git submodule status` 第一个字符的含义：
+
+| 前缀 | 含义 |
+|---|---|
+| 空格 | 检出的 commit 与主仓库记录一致 |
+| `+` | 检出的 commit 与主仓库记录不同（自己提交过，或用过 `--remote`） |
+| `-` | 子模块未初始化（目录空） |
+
+出现 `+` 不一定是错误，但提交主仓库前要确认这个偏差是有意的。
+
+跟随子模块远端最新，而不是主仓库钉死的 commit：
+
+```bash
+git submodule update --init --remote
+```
+
+- 会把子模块 HEAD 移到 `submodule.<name>.branch`（缺省按子模块自身默认分支）的最新提交，**会改动子模块工作区和 HEAD**。
+- 之后主仓库 `git status` 会显示子模块有新提交，必须显式 `git add <submodule-path>` 再提交，主仓库指针才会更新。
+- 恢复：重新执行 `git submodule update --init` 检回主仓库记录的 commit。
+
+完全绕开 submodule 机制（URL 拉不动，或只想改子模块代码时）：
+
+```bash
+git clone <submodule-URL> <path>
+git -C <path> checkout <期望的 commit>
+git submodule absorbgitdirs
+```
+
+逐行说明：先按普通仓库克隆到子模块目录，再检出 `git submodule status` 里显示的 commit（这样内容与标准流程一致）；`absorbgitdirs` 可把该目录的 `.git` 收进主仓库的 `.git/modules`，让目录结构回归标准形态。可选，不做也不影响编译。
+
+Windows 上必须注意保留文件名：Linux 内核这类仓库含 `aux.c`、`con.c`、`prn.c` 等 DOS 设备名文件，NTFS 拒绝创建。表现是子模块检出直接报错，或克隆后 `git status` 出现成千上万条「已删除」。这类仓库要在 WSL 或 Linux 上克隆，Windows 侧通过 `\\wsl$\...` 访问。
+
+校验（只读）：
+
+```bash
+git submodule status
+git config --get-regexp '^submodule\.'
+git config --global --get-regexp 'url\..*\.insteadof'
+```
+
+逐行说明：第一条确认子模块已初始化且 SHA 与主仓库记录一致；第二条看 `.git/config` 里实际生效的子模块 URL；第三条看是否存在全局地址改写。
+
+- 风险与恢复：本节命令除 `--remote` 外都不改写历史、不推远端。`git submodule update` 会覆盖子模块工作区中未提交的改动，执行前先在该子模块内 `git status --short` 确认。误清空的子模块目录可用 `git submodule update --init --recursive` 重建。
+- 验证记录（2026-11-02，Ubuntu 24.04 + Git 2.43.0）：实测某 SDK 主仓库（本项目）的 `.gitmodules` 用 `git@github.com:` 形式，主仓库本身以 HTTPS 克隆；机器上配置 `url."https://github.com/".insteadOf "git@github.com:"` 后，`git submodule status` 正常列出两个子模块，其中本地提交过的那个显示 `+` 前缀；同一仓库的 kernel 子模块含 `linux/linux-4.19.125/drivers/gpu/drm/nouveau/nvkm/subdev/i2c/aux.c`，故 Windows 原生克隆必然失败（曾出现六万余条 index 删除）。
+
 ## 附录 A：GitHub 专题与故障排查
 
 ### A.1 GitHub Pages 自定义域名一直显示 DNS 检查中
@@ -2198,7 +2540,7 @@ git -c http.sslBackend=openssl ls-remote --heads upstream   # 只读探测远端
 git -c http.sslBackend=openssl fetch --prune upstream       # 拉取并清理陈旧远端引用，仍不改工作区
 ```
 
-- `git push` 同时出现 `fatal: could not read Username for 'https://github.com': terminal prompts disabled` 与 MSYS/Cygwin 的 `sh.exe: *** fatal error - CreateFileMapping S-1-5-... Win32 error 5.  Terminating.`：说明 Git 通过 `sh` 启动 `!` 形式的凭据助手（本机配置为 `!'C:\Program Files\GitHub CLI\gh.exe' auth git-credential`）时被拒，创建共享内存映射失败；受限执行环境（沙箱或受限令牌）也常报 `sh.exe: *** fatal error - couldn't create signal pipe, Win32 error 5`，属于同一类管道/共享内存创建被拒，不要据此重置 Token。此时 `gh auth status` 往往完全正常，不要因此重置 Token，也不要把 remote 改写成含明文 Token 的 URL。先用 `git config --show-origin --get-all credential.helper` 确认助手来源，再在权限不受限的普通终端重跑同一条 `git push`；是否真的推上去仍以 `git ls-remote origin refs/heads/<branch>` 与 `git rev-parse HEAD` 是否一致为准。
+- `git push` 同时出现 `fatal: could not read Username for 'https://github.com': terminal prompts disabled` 与 MSYS/Cygwin 的 `sh.exe: *** fatal error - CreateFileMapping S-1-5-... Win32 error 5.  Terminating.`：说明 Git 通过 `sh` 启动 `!` 形式的凭据助手（本机配置为 `!'C:\Program Files\GitHub CLI\gh.exe' auth git-credential`）时被拒，创建共享内存映射失败；受限执行环境（沙箱或受限令牌）也常报 `sh.exe: *** fatal error - couldn't create signal pipe, Win32 error 5`，属于同一类管道/共享内存创建被拒，不要据此重置 Token。此时 `gh auth status` 往往完全正常，不要因此重置 Token，也不要把 remote 改写成含明文 Token 的 URL。先用 `git config --show-origin --get-all credential.helper` 确认助手来源，再在权限不受限的普通终端重跑同一条 `git push`；是否真的推上去仍以 `git ls-remote origin refs/heads/<branch>` 与 `git rev-parse HEAD` 是否一致为准。这个签名并不只出现在凭据助手上：同一环境下**任何** MSYS `sh`/`bash` 都可能根本起不来——实测把一段与 Git 无关的脚本用 `bash -s` 喂进去，同样只打印这句 `couldn't create signal pipe, Win32 error 5` 就直接退出。因此在这类环境里，凡是依赖 `bash`/`sed` 等 MSYS 工具的配方（包括把内容管道给 `git hash-object -w --stdin` 做字节级替换）都会一并失败，需要换用不受此限制的工具；换后端能解决的只有 `schannel` 那条 TLS 报错，和这里的管道权限是两回事。
 
 - `git push` 报 `error: failed to execute prompt script (exit code 66)`，随后是 `fatal: could not read Username for 'https://github.com': No such file or directory` 以及 `sh.exe`/`bash.exe: *** fatal error - couldn't create signal pipe, Win32 error 5`：这与上一条同源，都是凭据助手启动的 shell 无法创建管道，**不代表凭据失效，也不代表 TLS 后端是瓶颈**。先判断限制来自哪里，再选方案，不要一上来就套用替代凭据助手：
 
@@ -2241,6 +2583,17 @@ try {
 这组 `GIT_CONFIG_*` 变量只给当前 PowerShell 及其子进程提供临时 Git 配置；`finally` 确保成功或失败后都清理变量。它适用于 `gh auth status` 已确认登录、普通凭据助手失败且 SSH 不可用的场景；它不会修改全局 Git 配置，但当前进程和子进程在执行期间能读取请求头，因此不要同时运行不受信任的程序。若 `git push` 失败，先清理变量并保留本地 commit，再核对远端，不要输出变量内容或把它改成含明文 Token 的 URL。
 
 推送后必须用 `git ls-remote origin refs/heads/<branch>` 比较远端 SHA 与 `git rev-parse HEAD`；一致才算推送成功。若失败，保留本地 commit，先检查 GitHub CLI 登录状态、远端 URL 和网络，不要改用明文 Token 或 `--force`。
+
+直接给凭据助手换成不依赖 shell 的原生可执行文件（把 `!'C:\Program Files\GitHub CLI\gh.exe' auth git-credential` 改写成 `C:\PROGRA~1\GITHUB~1\gh.exe auth git-credential` 这类直接路径）**通常不会生效**：`credential.helper` 与 `credential.<url>.helper` 都是多值配置，`-c` 只会把新项**追加**到列表末尾，已有的 `!` 助手仍排在它前面执行，于是照样报 `sh.exe: *** fatal error - couldn't create signal pipe, Win32 error 5`。要真正替换，必须先用空值重置列表，再叠加本节的一次性请求头：
+
+```bash
+git -c credential.helper= -c credential.https://github.com.helper= \
+    -c http.sslBackend=openssl push --dry-run origin <branch>
+```
+
+已验证：上面这条（配合本节 `GIT_CONFIG_*` + `http.https://github.com/.extraheader` 的配方）能在无法启动 MSYS `sh` 的受限环境里走完 `--dry-run` 与真实 `push`；只做空值重置、不提供请求头时，报错会变成 `could not read Username for 'https://github.com': terminal prompts disabled`——这正说明重置生效、确实不再调用任何助手。注意 `-c credential.helper=` 单独一项压不住 URL 专用助手，两者要一起写。
+
+还有一个 PowerShell 陷阱：`$env:GIT_CONFIG_VALUE_1 = ''` 会把该环境变量**删掉**，子进程里根本没有这一项，Git 报 `error: missing config value GIT_CONFIG_VALUE_1` 与 `fatal: unable to parse command-line config`。所以 `GIT_CONFIG_*` 里的每一项都必须是非空值；需要「空值」语义（例如上面的重置）时，改用命令行的 `-c <key>=`。
 
 ### A.10 用 GitHub 隐私邮箱提交
 
@@ -2290,3 +2643,176 @@ git : From https://github.com/<owner>/<repo>
 - 用独立命令验收，不要只凭观感：`git status --short --branch`、`git ls-remote <remote> refs/heads/<branch>`、`git rev-parse HEAD` 三者比对是否一致。
 - `2>&1` 会把 stderr 一起送进管道；再接 `Select-String` / `Where-Object` 过滤时，`fatal:` 之类的关键行可能被过滤条件丢掉，看起来像「命令没有输出」。核对远端写入时先看完整输出，再做过滤（与「查看 PR 相对上游的改动」一节的同类提醒一致）。
 - 该现象只影响显示，不影响 Git 行为；不要因此重跑推送、改用 `--force` 或重设凭据。
+- 快进合并同样中招：`git merge --ff-only <target>` 会把每个文件的 `Updating files:  82% (1654/2010)` 进度写到 stderr，整条命令在 PowerShell 里可能既显示一片红字、又带 `[exit code: 1]`。判据不是退出码或红字，而是 `git status --short --branch` 是否干净、`git rev-list --left-right --count <branch>...<target>` 是否 `0	0`。（实测：一次 2010 个文件的快进合并完全成功，只是显示成报错。）
+
+### A.12 只发一个指定版本的构建，别让推送多触发一轮 CI
+
+适用场景：`push` 到某分支会触发构建工作流，但这次只想产出**一个指定版本号**的包（例如版本号必须手工 bump，或者 push 触发的默认输入会跑出一轮废构建）。
+
+#### 1. 用 `[skip ci]` 让这次推送不触发工作流
+
+提交信息里带 `[skip ci]`（或 `[ci skip]`），GitHub 会跳过该 push 事件触发的 workflow：
+
+```powershell
+git commit -m "[skip ci] feat: 一句话说明改动"   # 只影响本次 push 触发的工作流，不改变提交内容
+git push origin <branch>                        # <branch> 为示例分支名
+```
+
+判读：推送后 `gh run list` 里**不应出现**该 commit 的 `push` 事件记录；出现就说明没生效，检查大小写、方括号、是否位于提交信息首行。
+
+注意：只对 `push` / `pull_request` 这类事件生效，`workflow_dispatch` 手工触发不受影响。若工作流自身也写了 `[skip ci]` 守卫，两套机制不要混用。
+
+#### 2. 用 `workflow_dispatch` 指定版本号手工触发
+
+```powershell
+gh workflow run "Build (manual)" --ref <branch> -f version=<Vx.y.z-dev>   # 工作流名与版本号均为示例
+```
+
+- `--ref` 必须是**远端已存在的 ref**：dispatch 构建的是远端该 ref 的 HEAD，本地未推送的提交不会被构建。所以顺序是**先 push 再 dispatch**，不能反过来。
+- `-f` 只能传工作流 `workflow_dispatch.inputs` 里声明过的字段，字段名写错 gh 会直接报错，不会静默忽略。
+- 命令成功只代表**已排队**，它返回的 URL 才是本次 run 的地址。
+
+#### 3. 轮询构建状态
+
+```powershell
+gh run list --repo <owner>/<repo> --limit 5 --json databaseId,workflowName,status,headSha,event | ConvertFrom-Json
+gh run view <run-id> --repo <owner>/<repo> --json status,conclusion,jobs
+```
+
+`--json` 配 `--jq` 时，表达式里的引号和括号在 PowerShell 里容易被吞掉；改成 `--json` 取原始 JSON 再 `ConvertFrom-Json` 更稳。`status` 只表示运行态（`in_progress`/`completed`），**成败要看 `conclusion`**；多任务工作流要逐 job 看 `jobs[].conclusion`，构建成功但发布 job 失败也算没发出去。
+
+#### 4. 版本号必须真的递增
+
+对「按版本号取最高」的自动分发链路（定时器去 `dist-<version>` 里挑版本最高的那个再同步），**同版本号重建等于没发**：清单里版本没变，下游会当已是最新而跳过。所以：
+
+- 发版前先确认目标 tag 是否已存在：`gh release list --repo <owner>/<repo> --limit 10`；
+- 已存在就 bump 到下一个版本号，而不是重推同一版本；
+- 不要为了省一次构建在同一版本号上反复覆盖。
+
+（示例：若 `dist-V1.6.8-dev` 已经发布过，push 触发的默认版本 `V1.6.8-dev` 只会造成同名重建，必须改用 `-f version=V1.6.9-dev` 指定下一个版本号。）
+
+### A.13 配置 GitHub SSH 密钥
+
+只读公开仓库（例如公开 SDK 及其公开子模块）**不需要** SSH 密钥，把 `.gitmodules` 里的 SSH 地址换成 HTTPS 就够了。配 SSH 的收益只在推自己的 fork、访问私有仓库、或必须使用 `git@github.com:` 地址的场合。决定要配，按下面五步做。
+
+**前提：密钥属于「哪个 home」。** Windows 的 `C:\Users\<user>\.ssh`、WSL 的 `/home/<user>/.ssh`、虚拟机的 `/home/<user>/.ssh` 是三份互不相通的目录。在哪个环境里跑 `git`，就得在那个环境里生成并登记，一套钥匙不会三处通用。
+
+```bash
+# 1) 生成（Git Bash / WSL / Linux 命令相同）
+ssh-keygen -t ed25519 -C "<your-email>"
+ssh-keygen -t rsa -b 4096 -C "<your-email>"    # 仅老系统不支持 ed25519 时
+
+# 2) 加进 ssh-agent（设了 passphrase 后尤其需要）
+eval "$(ssh-agent -s)"
+ssh-add ~/.ssh/id_ed25519
+
+# 3) 复制公钥到剪贴板
+cat ~/.ssh/id_ed25519.pub | clip        # Git Bash / PowerShell
+cat ~/.ssh/id_ed25519.pub | clip.exe    # WSL
+cat ~/.ssh/id_ed25519.pub               # 两者都不可用时打印出来手选
+```
+
+逐行说明：路径提示直接回车即用默认 `~/.ssh/id_ed25519`；passphrase 可以留空（留空则不必用 agent 记密码）。`.pub` 是公钥，可以公开；同目录下没有后缀的 `id_ed25519` 是私钥，不得外发、不得进仓库、不得贴进聊天记录。第 2 步只影响当前 shell 的 agent，不改任何文件。
+
+录到 GitHub：头像 → **Settings** → 左侧 **Access** 区的 **SSH and GPG keys** → **New SSH key** → 填 Title（写清是哪台机器）→ Key type 选 **Authentication Key** → 粘贴公钥整行 → **Add SSH key**。要在提交上显示 verified 就再 New 一次、Key type 选 **Signing Key**：一把钥匙可以既认证又签名，但网页上必须录两遍。
+
+验证：
+
+```bash
+ssh -T git@github.com
+```
+
+成功输出 `Hi <username>! You've successfully authenticated, but GitHub does not provide shell access.`，**退出码是 1**。这是 GitHub 故意不提供 shell 的结果，不是失败，判据只看输出里有没有用户名。首次连接会问主机指纹，ED25519 应当是 `SHA256:+DiY3wvvV6TuJJhbpZisF/zLDA0zPMSvHdkr4UvCOqU`，与 GitHub 官方公布值一致才输 `yes`。
+
+**Windows 特有三件事**
+
+```powershell
+# 1) ssh-agent 服务默认可能是 Disabled，需管理员 PowerShell 开起来
+Set-Service ssh-agent -StartupType Automatic
+Start-Service ssh-agent
+ssh-add $env:USERPROFILE\.ssh\id_ed25519
+```
+
+2. 机器上有两套 ssh：`C:\Windows\System32\OpenSSH\ssh.exe`（Windows 自带）和 `C:\Program Files\Git\usr\bin\ssh.exe`（Git 自带），两者读的 config 和 agent 不是一回事。若 `ssh -T git@github.com` 通过而 `git clone git@github.com:...` 仍报 `Permission denied (publickey)`，就是 git 用了另一套，钉住它：`git config --global core.sshCommand 'C:/Windows/System32/OpenSSH/ssh.exe'`。
+3. 别把 `.ssh` 放进 OneDrive 等同步目录：同步会改乱 ACL，ssh 会以 `bad permissions` 拒用私钥。
+
+**WSL / Linux 特有**
+
+```bash
+chmod 700 ~/.ssh && chmod 600 ~/.ssh/id_ed25519 && chmod 644 ~/.ssh/id_ed25519.pub
+```
+
+权限过松时 ssh 直接拒绝使用私钥并报 `bad permissions`。也不要把 Windows 侧的钥匙软链或复制到 `/mnt/c` 下共用：NTFS 挂载出来的权限被挂载选项固定，`chmod` 改不动，必然 bad permissions，在 WSL 里本地重新生成一把最省事。
+
+**常见故障**
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `Permission denied (publickey)`，`~/.ssh` 里没有 `id_*` | 一把钥匙都没有 | 按第 1 步生成并录入 |
+| 有钥匙仍被拒，但 `ssh -T` 正常 | git 用了另一套 ssh 或另一把钥匙 | `which ssh`、`git config --get core.sshCommand`、`ssh -vT git@github.com` 看实际尝试了哪些 key |
+| `ssh -T` 输出的是别人的用户名 | agent 里别的账号钥匙优先级更高 | `~/.ssh/config` 里该 Host 加 `IdentitiesOnly yes` 和 `IdentityFile` 指定唯一钥匙 |
+| `Connection timed out` | 网络封了 22 端口 | `ssh -T -p 443 git@ssh.github.com` 验证，并在 `~/.ssh/config` 写 `Host github.com` / `HostName ssh.github.com` / `Port 443` |
+| 配好 SSH 后仍走 HTTPS | 之前的 `url."https://github.com/".insteadOf` 还在生效 | `git config --global --unset url."https://github.com/".insteadOf` |
+
+多账号或多把钥匙时，用 `~/.ssh/config` 明确绑定，不靠 agent 的尝试顺序：
+
+```text
+Host github.com
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/id_ed25519
+  IdentitiesOnly yes
+```
+
+### A.14 把线上目录接成远端仓库的工作副本
+
+场景与「本地已有提交直接建仓」相反：远端仓库已经存在，服务器上有一个正在运行的目录，希望它既是运行目录、又是 git 工作副本，而不是另开路径再 clone 一份。
+
+```bash
+cd <site-dir>
+git init -b main
+git remote add origin git@github.com:<owner>/<repo>.git
+git fetch origin
+git reset --hard origin/main
+git branch -u origin/main main
+git status --short --branch
+git status --ignored --short
+```
+
+逐行说明：
+
+1. `git init -b main`：在已有目录里初始化仓库，不改动目录中已有的文件。
+2. `git remote add origin git@github.com:<owner>/<repo>.git`：登记远端地址。
+3. `git fetch origin`：只下载对象与远端引用，不写工作区。
+4. `git reset --hard origin/main`：把**已被跟踪**的文件强制覆盖成远端版本；未跟踪文件（依赖目录、`.env`、上传目录）保持原样，前提是 `.gitignore` 已排除它们且远端没有同名跟踪文件。
+5. `git branch -u origin/main main`：建立上游跟踪，之后 `git pull` 不必再写分支名。
+6. 两条 `status`：前者应显示 `## main...origin/main`；后者加 `--ignored` 用来确认敏感文件确实落在忽略列表里，而不是被误跟踪。
+
+- 用途与适用条件：只适用于「目录内容本来就应该等于远端」的场景。目录里有未提交修改时先 commit 或备份，否则第 4 步直接丢弃。
+- 检查方法：`git rev-parse HEAD` 与 `git ls-remote origin refs/heads/<branch>` 的 SHA 一致（判定依据见 A.7），且 `git status --ignored` 中能看到预期被忽略的路径。
+- 风险与恢复：`reset --hard` 丢弃工作区已跟踪文件的本地修改，这部分不进入新提交、只能靠备份或先前的 commit 找回；不要对内容不确定的运行目录直接执行。
+
+### A.15 用 deploy key 让服务器免账号访问单一仓库
+
+服务器上做部署拉取时，不要用账号级 token，也不要把密码交给 git；用绑定单个仓库的 deploy key 更小、更可回收。
+
+```bash
+ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519_github -C "deploy-<host>"
+gh repo deploy-key add ~/.ssh/id_ed25519_github.pub --repo <owner>/<repo> --title "<host>"
+gh repo deploy-key add ~/.ssh/id_ed25519_github.pub --repo <owner>/<repo> --title "<host>" --allow-write
+gh repo deploy-key list --repo <owner>/<repo>
+gh repo deploy-key delete <key-id> --repo <owner>/<repo>
+```
+
+逐行说明：
+
+1. `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519_github -C "deploy-<host>"`：生成无口令密钥；`-N ""` 才能无人值守使用，代价是私钥可读即可用，必须保持 600 权限。
+2. `gh repo deploy-key add ...`：把公钥登记为部署密钥，**默认只读**，只能 fetch/pull。
+3. 追加 `--allow-write`：同一把钥匙改为可写，能 push。
+4. `gh repo deploy-key list`：核对权限档位（`read-only` / `read-write`）与最后使用时间。
+5. `gh repo deploy-key delete <key-id>`：吊销；改权限没有 update 子命令，只能删掉后按需要的档位重新 add。
+
+- 用途与适用条件：部署机只需要拉动代码时用只读；要直接从服务器提交时才加 `--allow-write`。deploy key 只对单个仓库生效，权限面比个人 Token 小。
+- 检查方法：`ssh -T git@github.com` 应输出 `Hi <owner>/<repo>! You've successfully authenticated`（退出码为 1 属正常，见 A.13）。
+- 风险与恢复：私钥落在服务器上，主机被入侵即等于该仓库权限被拿走；发现异常第一时间 `gh repo deploy-key delete` 吊销，而不是只删本地文件。
+- 补充：非默认文件名（如 `id_ed25519_github`）必须在 `~/.ssh/config` 里为该 Host 指定 `IdentityFile`，否则 ssh 只尝试默认的 `id_ed25519`。站点目录通常属于运行用户（如 `www`），以该用户身份操作可避免属主错乱与 `dubious ownership`：`sudo -u www -H git -C <dir> status`，其中 `-H` 让 `~` 指向目标用户家目录，否则找不到它的 `~/.ssh/config` 与密钥。

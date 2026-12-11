@@ -198,3 +198,18 @@
 - 已知噪音：连续快速抓十几个 URL 时 Cloudflare 会短暂超时（同一批改成逐条、加 UA 与 800ms 间隔即恢复），所以脚本内部逐条串行、不并发。
 - 同日补强：改 `_data/projects.yml`（首页项目卡不再自指）时发现脚本有盲区——它断言的是写死的字符串，而这次改的是**数据**，所以线上还是旧卡片时脚本依然全绿。已加第 5 类断言「首页与 projects.yml 的项目卡一致」（名字、简介整句、repo 地址），直接从 YAML 读，不写死。教训写进指南 6.1：**数据驱动的内容，断言必须从数据源读**，否则断言的是模板不是内容。
 - 顺带核实：`https://www.wangyuyue.xyz/` → 301 → `https://wangyuyue.xyz/`，www 正常。
+
+### 2026-12-11 · 桌面四份文档过一遍：新增 Nginx/Caddy 反代实验，Git 笔记再同步
+
+- 需求：「这几个文档放在 github 上面吧，网站上面也放一下」——桌面四份（Nginx 反代实验、teedoc、git、域名上线）要进 GitHub 仓库，也要出现在网站。确认后的去处是只进本站 `_guides/`（GitHub 上看得到 md 原文，网站同时有页面）。
+- 只读核对的结果，三篇不需要动：
+  - `_guides/teedoc.md` 与 `teedoc_local_build_preview_merged.md` 正文逐行一致；
+  - `_guides/domain-hosting.md` **比桌面版新**，不能反向覆盖：桌面版仍带着「第三部分 24–32 节（给静态网站加后端）」，那部分 2026-09-22 已拆成 `_guides/backend-serverless.md`；且页面版早已把真实用户名、地址和路径换成了 `<ubuntu-user>@<vm-ip>` 等占位符。桌面那份属被淘汰的旧底稿；
+  - `_guides/git.md` 落后桌面版 8 个标题（17 子模块、A.12–A.15、附录 B）。
+- 新增 `_guides/nginx-caddy-reverse-proxy.md`（`guide_order: 7`），正文取自 `Nginx-Caddy-双站点与反代实验.md`（874 行），三处处理：
+  - 附录 E.5 的账号密码表按用户要求**只留本地**，公开页换成一句「账号信息只记在本地笔记，不写进公开文档」；
+  - 删掉第 874 行从第 5 节误粘过来的尾巴（「这说明请求确实走了客户端 → Caddy → sipeed.com 这条链」）；
+  - 其余一字未改：局域网 IP、端口、`ticket.wangyuyue.xyz` 拓扑照原样发布（与 `domain-hosting.md` 的既有口径一致），`附录 E.6` 里指向 private 仓库的链接保留（它只是 URL，不含凭据）。
+- `_guides/git.md` 用桌面 `git.md` 第 1–2808 行重建（到附录 A.15 结束），按 2026-09-29 定下的规则排除附录 B；标题下「更新日期」改为 2026-12-11，front matter `date` 同步（`sitemap.xml` 的 `lastmod` 取这个字段）。
+- `updates.md` 加 2026-12-11 一条；`_data/projects.yml` 未动（新指南由 guides 集合自动出现在 `/guides/` 与 sitemap）。
+- 红线：桌面四份原文件零改动。
