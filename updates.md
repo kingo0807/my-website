@@ -17,6 +17,13 @@ permalink: /updates/
 - 用 acme.sh 签出 `*.wangyuyue.xyz` 通配符证书，装进 Caddy，ticket / kvmusb / sipeed 三个子域一次换完；
 - 记了自动续期（acme.sh 定时任务 + 续期后重载 Caddy）、踩过的坑和回滚方法。
 
+**新增《用自托管 runner 做 GitHub Actions 自动部署》**
+
+- 服务器在私网里，GitHub 的云端 runner 连不进来，改在虚拟机上装一个自托管 runner；
+- 写了一个 `deploy.yml`：push 到 `main` 就拉代码、重载 PHP-FPM、curl 一下 `/login` 做健康检查；
+- 用 GitHub API 改 README 做端到端验证，虚拟机 HEAD 自己跟上了那次提交；
+- 记了 `Must not run with sudo`、`sudo -u www -H` 这些坑。
+
 ## 2026-12-11
 
 **新增《Nginx 和 Caddy 反代实验笔记》**
