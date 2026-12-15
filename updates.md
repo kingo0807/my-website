@@ -9,6 +9,14 @@ permalink: /updates/
 
 这里只记「打开网站能察觉到」的变化。开发过程记录在仓库的 `NOTES.md` 里，那个文件不对外发布。
 
+## 2026-12-15
+
+**新增《用 DNS-01 签一张 Let's Encrypt 通配符证书》**
+
+- 域名解析到内网 IP，HTTP-01 走不通，改用 Cloudflare API 做 DNS-01；
+- 用 acme.sh 签出 `*.wangyuyue.xyz` 通配符证书，装进 Caddy，ticket / kvmusb / sipeed 三个子域一次换完；
+- 记了自动续期（acme.sh 定时任务 + 续期后重载 Caddy）、踩过的坑和回滚方法。
+
 ## 2026-12-11
 
 **新增《Nginx 和 Caddy 反代实验笔记》**
