@@ -40,36 +40,55 @@ title: "我的个人网站"
       </div>
     </section>
 
-    <section class="section" aria-labelledby="projects-heading">
+    <section class="section" id="services" aria-labelledby="services-heading">
       <div class="section-heading">
-        <h2 id="projects-heading">我的项目</h2>
-        <span class="section-note">{{ site.data.projects | size }} 个</span>
+        <h2 id="services-heading">服务入口</h2>
+        <span class="section-note">6 个</span>
       </div>
-      <div class="project-list">
-        {% for project in site.data.projects %}
-        <article class="project-card">
-          <h3>{{ project.name | escape }}</h3>
-          <p>{{ project.description | escape }}</p>
+      <div class="service-grid">
+        <a class="service-card" href="{{ '/' | relative_url }}" style="--c:#2563eb">
+          <div class="service-top"><span class="service-mark" aria-hidden="true">主</span><span class="service-arrow" aria-hidden="true">↗</span></div>
+          <h3>主站</h3>
+          <p>项目、学习笔记与更新日志。</p>
+          <div class="service-meta"><span class="service-host">wangyuyue.xyz</span></div>
+        </a>
 
-          {% if project.tags %}
-          <ul class="tag-list">
-            {% for tag in project.tags %}
-            <li class="tag">{{ tag | escape }}</li>
-            {% endfor %}
-          </ul>
-          {% endif %}
+        <a class="service-card" href="{{ '/guides/' | relative_url }}" style="--c:#4f46e5">
+          <div class="service-top"><span class="service-mark" aria-hidden="true">文</span><span class="service-arrow" aria-hidden="true">↗</span></div>
+          <h3>技术文章</h3>
+          <p>DNS、证书、反代与部署的实操笔记。</p>
+          <div class="service-meta"><span class="service-host">wangyuyue.xyz/guides/</span></div>
+        </a>
 
-          <div class="project-links">
-            {% if project.link %}
-            <a href="{{ project.link }}" target="_blank" rel="noopener noreferrer">访问项目</a>
-            {% endif %}
-            {% if project.repo %}
-            <a href="{{ project.repo }}" target="_blank" rel="noopener noreferrer">源码</a>
-            {% endif %}
-          </div>
-        </article>
-        {% endfor %}
+        <a class="service-card" href="https://ticket.wangyuyue.xyz/login" style="--c:#059669">
+          <div class="service-top"><span class="service-mark" aria-hidden="true">工</span><span class="service-arrow" aria-hidden="true">↗</span></div>
+          <h3>工单系统</h3>
+          <p>邮件工单与客户回复。</p>
+          <div class="service-meta"><span class="service-host">ticket.wangyuyue.xyz</span><span class="tag">内网</span></div>
+        </a>
+
+        <a class="service-card" href="https://kvmusb.wangyuyue.xyz/" style="--c:#d97706">
+          <div class="service-top"><span class="service-mark" aria-hidden="true">K</span><span class="service-arrow" aria-hidden="true">↗</span></div>
+          <h3>KVM USB</h3>
+          <p>NanoKVM-USB 的 WebUSB/WebSerial 工具</p>
+          <div class="service-meta"><span class="service-host">kvmusb.wangyuyue.xyz</span><span class="tag">内网</span></div>
+        </a>
+
+        <a class="service-card" href="https://sipeed.wangyuyue.xyz/" style="--c:#7c3aed">
+          <div class="service-top"><span class="service-mark" aria-hidden="true">S</span><span class="service-arrow" aria-hidden="true">↗</span></div>
+          <h3>Sipeed 落地页</h3>
+          <p>Sipeed 官网的反向代理。</p>
+          <div class="service-meta"><span class="service-host">sipeed.wangyuyue.xyz</span><span class="tag">内网</span></div>
+        </a>
+
+        <a class="service-card" href="https://status.wangyuyue.xyz/status/services" style="--c:#475569">
+          <div class="service-top"><span class="service-mark" aria-hidden="true">态</span><span class="service-arrow" aria-hidden="true">↗</span></div>
+          <h3>服务状态</h3>
+          <p>Uptime Kuma 状态页与可用率历史。</p>
+          <div class="service-meta"><span class="service-host">status.wangyuyue.xyz</span><span class="tag">内网</span></div>
+        </a>
       </div>
+      <p class="section-hint">带「内网」标记的服务需要连接到家里的局域网。</p>
     </section>
 
     <section class="section" aria-labelledby="recent-heading">
