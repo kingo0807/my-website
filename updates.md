@@ -9,6 +9,14 @@ permalink: /updates/
 
 这里只记「打开网站能察觉到」的变化。开发过程记录在仓库的 `NOTES.md` 里，那个文件不对外发布。
 
+## 2026-12-16
+
+**新增《写一个带登录的书签 API：Node 24 + TypeScript + SQLite 实录》**
+
+- 不用框架和 ORM，从最小 HTTP 服务走到 SQLite 增删改查、Session Cookie 登录和原生 HTML 页面；
+- 记下几个真踩过的坑：TypeScript 不认 @types/node、Docker 里的 Caddy 为什么连不到宿主机 3000、UFW 导致的 502、DNS 否定缓存；
+- 最后用通配符证书，把 bookmarks.wangyuyue.xyz 通过 Caddy 反代到只监听 Docker 网关的 Node 服务，HTTPS 下 Cookie 带 Secure。
+
 ## 2026-12-15
 
 **新增《用 DNS-01 签一张 Let's Encrypt 通配符证书》**

@@ -10,7 +10,7 @@ kingo 的个人网站源码。用 Jekyll 构建静态站，部署在 Cloudflare 
 ## 这里有什么
 
 - 首页：个人简介 + 5 个服务入口（技术文章、工单系统、KVM USB、Sipeed 落地页、服务状态）+ 最近文章
-- 技术文章：`_guides/` 里的 9 篇实操笔记（Git、域名与上线、Nginx/Caddy、证书、自动部署等）
+- 技术文章：`_guides/` 里的 10 篇实操笔记（Git、域名与上线、Nginx/Caddy、证书、自动部署、书签后端等）
 - [更新记录](https://wangyuyue.xyz/updates/)：只记录外部可见的变化
 - [七牛上传与刷新工具](https://wangyuyue.xyz/tools/qiniu/)：浏览器直传 + CDN 刷新，后端在 `_worker/qiniu/`
 - 404 页
