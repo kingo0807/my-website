@@ -44,6 +44,11 @@ async function httpGet(url, method = 'GET') {
   return { status: res.status, body };
 }
 
+/** Jekyll 的 escape 会把撇号写成 &#39;；比标题时要同时认转义前后的写法。 */
+const escapeHtml = (s) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
 /** 本地有哪些页面「应该」在 sitemap 里 */
 function localPages() {
   const guides = readdirSync(rel('_guides'))
@@ -130,7 +135,9 @@ async function runChecks() {
     else fail('首页找不到导航文案「技术文章」，可能不是最新版');
 
     const idx = await httpGet(BASE + '/guides/');
-    const missing = guides.filter((g) => g.title && !idx.body.includes(g.title));
+    const missing = guides.filter(
+      (g) => g.title && !idx.body.includes(g.title) && !idx.body.includes(escapeHtml(g.title))
+    );
     if (missing.length === 0) pass(`/guides/ 列出了全部 ${guides.length} 篇指南标题`);
     else fail('/guides/ 缺少这些指南的标题：' + missing.map((g) => g.title).join('、'));
 
