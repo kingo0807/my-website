@@ -46,7 +46,7 @@
   - API Key 不写进网页源码，只存在使用者手机的 localStorage 里。
   - 做成 PWA：有图标、可添加到主屏幕、独立窗口打开，并带离线外壳缓存。
 - 上线地址：https://wangyuyue.xyz/chat/
-- 源码：chat/ 目录；本地测试脚本在 C:\Users\<user>\Documents\phone-ai（执行 node test-all.mjs，26 项自检）。
+- 源码：chat/ 目录；本地测试脚本在 `C:\Users\<user>\Documents\phone-ai`（执行 node test-all.mjs，26 项自检）。
 
 ### 2026-09-22 · 后端指南上线为第 4 篇（session-6008e45b-3f32-4f9a-aeae-d3211ecec4f4）
 

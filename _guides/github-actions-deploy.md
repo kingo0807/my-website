@@ -140,9 +140,9 @@ gh api -X PUT repos/kingo0807/ticket-system/contents/README.md --input $tmp
 
 ## 5. 几个坑
 
-- **`Must not run with sudo`**：runner 的 config 脚本不允许 root，用 `<ubuntu-user>` 用户跑，服务也装成 <ubuntu-user> 的。
-- **runner 用户要有权限改站点目录**：目录属主是 `www`，所以 job 里是 `sudo -n -u www -H git ...`。前提是 <ubuntu-user> 有免密 sudo（之前建过 `/etc/sudoers.d/<sudoers-file>`）。
-- **`-H` 不能少**：没有它 `~` 还是 <ubuntu-user> 的家目录，git 找不到 www 的 ssh key。
+- **`Must not run with sudo`**：runner 的 config 脚本不允许 root，用 `<ubuntu-user>` 用户跑，服务也装成 `<ubuntu-user>` 的。
+- **runner 用户要有权限改站点目录**：目录属主是 `www`，所以 job 里是 `sudo -n -u www -H git ...`。前提是 `<ubuntu-user>` 有免密 sudo（之前建过 `/etc/sudoers.d/<sudoers-file>`）。
+- **`-H` 不能少**：没有它 `~` 还是 `<ubuntu-user>` 的家目录，git 找不到 www 的 ssh key。
 - **runner 里没有 `~/.ssh` 的 known_hosts 问题**：www 之前已经 `ssh -T git@github.com` 过，认识 github.com 的 host key。
 - **不要被 `reset --hard` 坑**：虚拟机上除非你打算不要这次改动，否则别手改代码；一律 commit + push。
 - **注册 token 有效期很短**（1 小时），过期重新 `gh api ... registration-token` 拿一个。
