@@ -2,7 +2,7 @@
 layout: article
 title: "用 DNS-01 签一张 Let's Encrypt 通配符证书"
 date: 2026-12-15
-description: "域名解析到内网 IP，HTTP-01 走不通。改用 Cloudflare API 做 DNS-01，给 *.wangyuyue.xyz 签一张 Let's Encrypt 通配符证书，换掉 Caddy 的内部 CA。"
+description: "用 Cloudflare API 做 DNS-01，给 *.wangyuyue.xyz 签发自动续期的 Let's Encrypt 通配符证书。"
 guide_order: 8
 ---
 

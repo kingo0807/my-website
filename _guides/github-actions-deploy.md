@@ -2,7 +2,7 @@
 layout: article
 title: "用自托管 runner 做 GitHub Actions 自动部署"
 date: 2026-12-15
-description: "服务器在私网里，GitHub 的云端 runner 连不进来。在虚拟机上装一个自托管 Actions runner，push 到 main 就自动拉代码、重载 PHP-FPM、做一次健康检查。"
+description: "在私网服务器上装自托管 runner，push 到 main 自动部署并做健康检查。"
 guide_order: 9
 ---
 

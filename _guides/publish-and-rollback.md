@@ -2,7 +2,7 @@
 layout: article
 title: "发布与回滚：一次改动怎样才算真的上线"
 date: 2026-09-23
-description: "产物、自检、Pages 构建、浏览器缓存四层关卡，以及出问题时从哪一层退回去。"
+description: "产物、自检、Pages 构建、浏览器缓存：一次改动怎样才算真的上线。"
 guide_order: 5
 ---
 

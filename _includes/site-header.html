@@ -1,0 +1,18 @@
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="brand" href="{{ '/' | relative_url }}">
+      <span class="brand-badge" aria-hidden="true">W</span>
+      <span class="brand-name">kingo</span>
+      <span class="brand-alias">kingo</span>
+    </a>
+    <nav class="site-nav" aria-label="主导航">
+      <a class="nav-link{% if page.url == '/' %} is-active{% endif %}" href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>首页</a>
+      <a class="nav-link{% if page.url contains '/guides/' %} is-active{% endif %}" href="{{ '/guides/' | relative_url }}"{% if page.url contains '/guides/' %} aria-current="page"{% endif %}>技术文章</a>
+      <a class="nav-link{% if page.url contains '/updates/' %} is-active{% endif %}" href="{{ '/updates/' | relative_url }}"{% if page.url contains '/updates/' %} aria-current="page"{% endif %}>更新记录</a>
+    </nav>
+    <div class="header-actions">
+      <a class="header-link" href="https://github.com/kingo0807" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">深色</button>
+    </div>
+  </div>
+</header>

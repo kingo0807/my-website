@@ -2,7 +2,7 @@
 layout: article
 title: "Nginx 和 Caddy 反代实验笔记"
 date: 2026-12-11
-description: "在同一台装了宝塔的虚拟机上，用 Docker 另开端口跑 Nginx 与 Caddy，做双站点、反向代理与两层串联的实操记录。"
+description: "同一台 Ubuntu 上用 Nginx 和 Caddy 做双站点、反向代理与串联的实操记录。"
 guide_order: 7
 ---
 

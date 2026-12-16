@@ -12,8 +12,7 @@
 
   <link rel="canonical" href="{{ page.url | absolute_url }}">
   <link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}" type="image/svg+xml">
-  <link rel="stylesheet"
-        href="{{ '/assets/css/article.css' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
 
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="{{ site.title | escape }}">
@@ -27,21 +26,22 @@
   <meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
+  <a class="skip-link" href="#content">跳到正文</a>
   <div class="read-progress" id="read-progress" aria-hidden="true"></div>
 
-  <header class="site-header">
-    <a href="{{ '/' | relative_url }}">首页</a>
-    <a href="{{ '/guides/' | relative_url }}">文章目录</a>
-    <a href="{{ '/updates/' | relative_url }}">更新记录</a>
-    <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">深色</button>
-  </header>
+  {% include site-header.html %}
 
   <div class="article-layout">
-    <main class="article">
+    <main class="article" id="content">
+      {% if page.url contains '/guides/' and page.url != '/guides/' %}
+      <a class="article-back" href="{{ '/guides/' | relative_url }}">← 技术文章</a>
+      {% endif %}
       {{ content }}
     </main>
     <nav class="toc" id="toc" aria-label="本页目录"></nav>
   </div>
+
+  {% include site-footer.html %}
 
   <button type="button" class="to-top" id="to-top" aria-label="回到顶部" hidden>↑</button>
 
